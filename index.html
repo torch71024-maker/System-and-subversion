@@ -715,41 +715,40 @@ function showResult(key){
   loadHistInline(cQT);
 }
 
-// STORAGE
+// STORAGE - uses localStorage so results persist across tab closes
 const QUIZ_LABELS={'character':'Which Character?','weapon':'Your Weapon','quote':'Your Quote','event':'Your Event','artifact':'Your Artifact'};
 
-async function saveResult(type,name,imgKey){
-  try{
-    const key='qs_'+type; let hist=[];
-    try{const r=await window.storage.get(key);if(r)hist=JSON.parse(r.value);}catch(e){}
-    hist.unshift({name,imgKey,date:new Date().toLocaleDateString()});
-    if(hist.length>5)hist=hist.slice(0,5);
-    await window.storage.set(key,JSON.stringify(hist));
-    // Update last result badge
-    const el=document.getElementById('last-'+type);
-    if(el) el.textContent='Last: '+name;
-  }catch(e){console.log('Storage:',e);}
+function lsGet(key){try{const v=localStorage.getItem(key);return v?JSON.parse(v):null;}catch(e){return null;}}
+function lsSet(key,val){try{localStorage.setItem(key,JSON.stringify(val));}catch(e){}}
+
+function saveResult(type,name,imgKey){
+  const key='sns_qs_'+type;
+  let hist=lsGet(key)||[];
+  hist.unshift({name,imgKey,date:new Date().toLocaleDateString()});
+  if(hist.length>5) hist=hist.slice(0,5);
+  lsSet(key,hist);
+  const el=document.getElementById('last-'+type);
+  if(el) el.textContent='Last: '+name;
 }
 
-async function loadLastResults(){
+function loadLastResults(){
   for(const t of ['character','weapon','quote','event','artifact']){
-    try{
-      const r=await window.storage.get('qs_'+t);
-      if(r){const h=JSON.parse(r.value);if(h.length){const el=document.getElementById('last-'+t);if(el)el.textContent='Last: '+h[0].name;}}
-    }catch(e){}
+    const hist=lsGet('sns_qs_'+t)||[];
+    if(hist.length){
+      const el=document.getElementById('last-'+t);
+      if(el) el.textContent='Last: '+hist[0].name;
+    }
   }
 }
 
-async function renderMyResults(){
+function renderMyResults(){
   const grid=document.getElementById('myres-grid');
   const types=['character','weapon','quote','event','artifact'];
   let cards='';
-  let hasAny=false;
   for(const t of types){
-    let entry=null;
-    try{const r=await window.storage.get('qs_'+t);if(r){const h=JSON.parse(r.value);if(h.length)entry=h[0];}}catch(e){}
+    const hist=lsGet('sns_qs_'+t)||[];
+    const entry=hist.length?hist[0]:null;
     if(entry){
-      hasAny=true;
       const isObj=OBJ_IMGS.has(entry.imgKey||'');
       const imgSrc=entry.imgKey?IMGS[entry.imgKey]:'';
       const imgHtml=imgSrc
@@ -757,21 +756,19 @@ async function renderMyResults(){
         : '<div class="myres-img-wrap no-img"></div>';
       cards+=`<div class="myres-card">${imgHtml}<div class="myres-body"><p class="myres-quiz-type">${QUIZ_LABELS[t]}</p><p class="myres-name">${entry.name}</p><p class="myres-date">${entry.date}</p></div></div>`;
     } else {
-      cards+=`<div class="myres-card"><div class="myres-img-wrap no-img"></div><div class="myres-body"><p class="myres-quiz-type">${QUIZ_LABELS[t]}</p><p class="myres-name" style="color:var(--grey);font-size:.85rem">Not taken</p></div></div>`;
+      cards+=`<div class="myres-card"><div class="myres-img-wrap no-img"></div><div class="myres-body"><p class="myres-quiz-type">${QUIZ_LABELS[t]}</p><p class="myres-name" style="color:var(--grey);font-size:.85rem;font-style:italic">Not taken</p></div></div>`;
     }
   }
   grid.innerHTML=cards;
 }
 
-async function loadHistInline(type){
-  try{
-    const r=await window.storage.get('qs_'+type);
-    const hist=r?JSON.parse(r.value):[];
-    const c=document.getElementById('res-hist');if(!c)return;
-    if(!hist.length){c.innerHTML='';return;}
-    const items=hist.map((h,i)=>`<div class="qhitem"><span class="qhnum">${i+1}</span><span class="qhname">${h.name}</span><span class="qhdate">${h.date}</span></div>`).join('');
-    c.innerHTML=`<div class="qhist"><p class="qhtit">Previous Results (Last 5)</p><div class="qhlist">${items}</div></div>`;
-  }catch(e){}
+function loadHistInline(type){
+  const hist=lsGet('sns_qs_'+type)||[];
+  const c=document.getElementById('res-hist');
+  if(!c) return;
+  if(!hist.length){c.innerHTML='';return;}
+  const items=hist.map((h,i)=>`<div class="qhitem"><span class="qhnum">${i+1}</span><span class="qhname">${h.name}</span><span class="qhdate">${h.date}</span></div>`).join('');
+  c.innerHTML=`<div class="qhist"><p class="qhtit">Previous Results (Last 5)</p><div class="qhlist">${items}</div></div>`;
 }
 </script>
 </body>
